@@ -39,5 +39,5 @@ streamlit run app.py
 
 ## 👤 Author
 
-**Krishna** – Computer Engineering student, Government Engineering College, Gandhinagar
+Tushal Patil – Computer Engineering student, Government Engineering College, Gandhinagar
 
