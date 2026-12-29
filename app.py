@@ -1,0 +1,547 @@
+import streamlit as st
+import pandas as pd
+import preprocessor
+import helper
+import plotly.express as px
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# -----------------------------
+# Page Settings
+# -----------------------------
+st.set_page_config(
+    page_title="Olympics Analysis",
+    page_icon="🏅",
+    layout="wide"
+)
+
+# -----------------------------
+# Load Data
+# -----------------------------
+df = pd.read_csv("athlete_events.csv")
+region_df = pd.read_csv("noc_regions.csv")
+
+df = preprocessor.preprocess(df, region_df)
+
+# -----------------------------
+# Sidebar
+# -----------------------------
+st.sidebar.title("Olympics Analysis")
+
+st.sidebar.image(
+    "https://e7.pngegg.com/pngimages/1020/402/png-clipart-2024-summer-olympics-brand-circle-area-olympic-rings-olympics-logo-text-sport.png"
+)
+
+user_menu = st.sidebar.radio(
+    "Select an Option",
+    (
+        "Medal Tally",
+        "Overall Analysis",
+        "Country-wise Analysis",
+        "Athlete wise Analysis"
+    )
+)
+
+# =========================================================
+# MEDAL TALLY
+# =========================================================
+
+if user_menu == "Medal Tally":
+
+    st.sidebar.header("Medal Tally")
+
+    years, country = helper.country_year_list(df)
+
+    selected_year = st.sidebar.selectbox(
+        "Select Year",
+        years
+    )
+
+    selected_country = st.sidebar.selectbox(
+        "Select Country",
+        country
+    )
+
+    medal_tally = helper.fetch_medal_tally(
+        df,
+        selected_year,
+        selected_country
+    )
+
+    if selected_year == "Overall" and selected_country == "Overall":
+        st.title("Overall Tally")
+
+    elif selected_year != "Overall" and selected_country == "Overall":
+        st.title(
+            "Medal Tally in " + str(selected_year) + " Olympics"
+        )
+
+    elif selected_year == "Overall" and selected_country != "Overall":
+        st.title(
+            selected_country + " overall performance"
+        )
+
+    else:
+        st.title(
+            selected_country +
+            " performance in " +
+            str(selected_year) +
+            " Olympics"
+        )
+
+    st.table(medal_tally)
+
+
+# =========================================================
+# OVERALL ANALYSIS
+# =========================================================
+
+if user_menu == "Overall Analysis":
+
+    editions = df["Year"].nunique() - 1
+    cities = df["City"].nunique()
+    sports = df["Sport"].nunique()
+    events = df["Event"].nunique()
+    athletes = df["Name"].nunique()
+    nations = df["region"].nunique()
+
+    st.title("Top Statistics")
+
+    # First row
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.header("Editions")
+        st.title(editions)
+
+    with col2:
+        st.header("Hosts")
+        st.title(cities)
+
+    with col3:
+        st.header("Sports")
+        st.title(sports)
+
+    # Second row
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.header("Events")
+        st.title(events)
+
+    with col2:
+        st.header("Nations")
+        st.title(nations)
+
+    with col3:
+        st.header("Athletes")
+        st.title(athletes)
+
+    # -----------------------------
+    # Nations over time
+    # -----------------------------
+    nations_over_time = helper.data_over_time(
+        df,
+        "region"
+    )
+
+    fig = px.line(
+        nations_over_time,
+        x="Edition",
+        y="region"
+    )
+
+    st.title("Participating Nations over the years")
+    st.plotly_chart(fig, use_container_width=True)
+
+    # -----------------------------
+    # Events over time
+    # -----------------------------
+    events_over_time = helper.data_over_time(
+        df,
+        "Event"
+    )
+
+    fig = px.line(
+        events_over_time,
+        x="Edition",
+        y="Event"
+    )
+
+    st.title("Events over the years")
+    st.plotly_chart(fig, use_container_width=True)
+
+    # -----------------------------
+    # Athletes over time
+    # -----------------------------
+    athlete_over_time = helper.data_over_time(
+        df,
+        "Name"
+    )
+
+    fig = px.line(
+        athlete_over_time,
+        x="Edition",
+        y="Name"
+    )
+
+    st.title("Athletes over the years")
+    st.plotly_chart(fig, use_container_width=True)
+
+    # -----------------------------
+    # Heatmap
+    # -----------------------------
+    st.title("No. of Events over time (Every Sport)")
+
+    x = df.drop_duplicates(
+        ["Year", "Sport", "Event"]
+    )
+
+    pivot_data = x.pivot_table(
+        index="Sport",
+        columns="Year",
+        values="Event",
+        aggfunc="count"
+    ).fillna(0).astype(int)
+
+    fig, ax = plt.subplots(figsize=(20, 20))
+
+    sns.heatmap(
+        pivot_data,
+        annot=True,
+        ax=ax
+    )
+
+    st.pyplot(fig)
+
+    # -----------------------------
+    # Most Successful Athletes
+    # -----------------------------
+    st.title("Most successful Athletes")
+
+    sport_list = df["Sport"].dropna().unique().tolist()
+    sport_list.sort()
+    sport_list.insert(0, "Overall")
+
+    selected_sport = st.selectbox(
+        "Select a Sport",
+        sport_list
+    )
+
+    successful = helper.most_successful(
+        df,
+        selected_sport
+    )
+
+    st.table(successful)
+
+
+# =========================================================
+# COUNTRY-WISE ANALYSIS
+# =========================================================
+
+if user_menu == "Country-wise Analysis":
+
+    st.sidebar.title("Country-wise Analysis")
+
+    country_list = (
+        df["region"]
+        .dropna()
+        .unique()
+        .tolist()
+    )
+
+    country_list.sort()
+
+    selected_country = st.sidebar.selectbox(
+        "Select a Country",
+        country_list
+    )
+
+    # -----------------------------
+    # Medal tally
+    # -----------------------------
+    country_df = helper.yearwise_medal_tally(
+        df,
+        selected_country
+    )
+
+    fig = px.line(
+        country_df,
+        x="Year",
+        y="Medal"
+    )
+
+    st.title(
+        selected_country +
+        " Medal Tally over the years"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    # -----------------------------
+    # Country Sports
+    # -----------------------------
+    st.title(
+        selected_country +
+        " excels in the following sports"
+    )
+
+    pt = helper.country_event_heatmap(
+        df,
+        selected_country
+    )
+
+    fig, ax = plt.subplots(
+        figsize=(20, 20)
+    )
+
+    sns.heatmap(
+        pt,
+        annot=True,
+        ax=ax
+    )
+
+    st.pyplot(fig)
+
+    # -----------------------------
+    # Top 10 Athletes
+    # -----------------------------
+    st.title(
+        "Top 10 athletes of " +
+        selected_country
+    )
+
+    top10_df = helper.most_successful_countrywise(
+        df,
+        selected_country
+    )
+
+    st.table(top10_df)
+
+
+# =========================================================
+# ATHLETE-WISE ANALYSIS
+# =========================================================
+
+if user_menu == "Athlete wise Analysis":
+
+    athlete_df = df.drop_duplicates(
+        subset=["Name", "region"]
+    )
+
+    # -----------------------------
+    # Age Data
+    # -----------------------------
+    x1 = athlete_df["Age"].dropna()
+
+    x2 = athlete_df[
+        athlete_df["Medal"] == "Gold"
+    ]["Age"].dropna()
+
+    x3 = athlete_df[
+        athlete_df["Medal"] == "Silver"
+    ]["Age"].dropna()
+
+    x4 = athlete_df[
+        athlete_df["Medal"] == "Bronze"
+    ]["Age"].dropna()
+
+    # -----------------------------
+    # Age Distribution
+    # -----------------------------
+    st.title("Distribution of Age")
+
+    age_df = pd.DataFrame({
+        "Age": pd.concat(
+            [x1, x2, x3, x4],
+            ignore_index=True
+        ),
+        "Category": (
+            ["Overall Age"] * len(x1) +
+            ["Gold Medalist"] * len(x2) +
+            ["Silver Medalist"] * len(x3) +
+            ["Bronze Medalist"] * len(x4)
+        )
+    })
+
+    fig = px.histogram(
+        age_df,
+        x="Age",
+        color="Category",
+        nbins=30,
+        histnorm="probability density",
+        barmode="overlay",
+        opacity=0.55
+    )
+
+    fig.update_layout(
+        width=1000,
+        height=600
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+    # -----------------------------
+    # Famous Sports
+    # -----------------------------
+    famous_sports = [
+        "Basketball",
+        "Judo",
+        "Football",
+        "Tug-Of-War",
+        "Athletics",
+        "Swimming",
+        "Badminton",
+        "Sailing",
+        "Gymnastics",
+        "Art Competitions",
+        "Handball",
+        "Weightlifting",
+        "Wrestling",
+        "Water Polo",
+        "Hockey",
+        "Rowing",
+        "Fencing",
+        "Shooting",
+        "Boxing",
+        "Taekwondo",
+        "Cycling",
+        "Diving",
+        "Canoeing",
+        "Tennis",
+        "Golf",
+        "Softball",
+        "Archery",
+        "Volleyball",
+        "Synchronized Swimming",
+        "Table Tennis",
+        "Baseball",
+        "Rhythmic Gymnastics",
+        "Rugby Sevens",
+        "Beach Volleyball",
+        "Triathlon",
+        "Rugby",
+        "Polo",
+        "Ice Hockey"
+    ]
+
+    sport_age_data = []
+
+    for sport in famous_sports:
+
+        temp_df = athlete_df[
+            athlete_df["Sport"] == sport
+        ]
+
+        gold_age = temp_df[
+            temp_df["Medal"] == "Gold"
+        ]["Age"].dropna()
+
+        for age in gold_age:
+            sport_age_data.append({
+                "Age": age,
+                "Sport": sport
+            })
+
+    st.title(
+        "Distribution of Age wrt Sports (Gold Medalist)"
+    )
+
+    if len(sport_age_data) > 0:
+
+        sport_age_df = pd.DataFrame(
+            sport_age_data
+        )
+
+        fig = px.histogram(
+            sport_age_df,
+            x="Age",
+            color="Sport",
+            nbins=25,
+            histnorm="probability density",
+            barmode="overlay",
+            opacity=0.35
+        )
+
+        fig.update_layout(
+            width=1000,
+            height=600
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True
+        )
+
+    # -----------------------------
+    # Height vs Weight
+    # -----------------------------
+    sport_list = (
+        df["Sport"]
+        .dropna()
+        .unique()
+        .tolist()
+    )
+
+    sport_list.sort()
+    sport_list.insert(0, "Overall")
+
+    st.title("Height Vs Weight")
+
+    selected_sport = st.selectbox(
+        "Select a Sport",
+        sport_list
+    )
+
+    temp_df = helper.weight_v_height(
+        df,
+        selected_sport
+    )
+
+    fig, ax = plt.subplots(
+        figsize=(10, 6)
+    )
+
+    sns.scatterplot(
+        data=temp_df,
+        x="Weight",
+        y="Height",
+        hue="Medal",
+        style="Sex",
+        s=60,
+        ax=ax
+    )
+
+    st.pyplot(fig)
+
+    # -----------------------------
+    # Men vs Women
+    # -----------------------------
+    st.title(
+        "Men Vs Women Participation Over the Years"
+    )
+
+    final = helper.men_vs_women(df)
+
+    fig = px.line(
+        final,
+        x="Year",
+        y=["Male", "Female"]
+    )
+
+    fig.update_layout(
+        width=1000,
+        height=600
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
